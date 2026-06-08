@@ -3,11 +3,17 @@ from sqlalchemy.orm import Session
 from typing import List
 from . import models, schemas, crud, database
 
-# 1. Crear las tablas en la base de datos al arrancar
+# 1. IMPORTAR EL INSTRUMENTADOR DE PROMETHEUS
+from prometheus_fastapi_instrumentator import Instrumentator
+
+# Crear las tablas en la base de datos al arrancar
 models.Base.metadata.create_all(bind=database.engine)
 
-# 2. Instanciar FastAPI
+# Instanciar FastAPI
 app = FastAPI(title="Microservicio de Monitoreo y Analítica")
+
+# 2. PRE-CONFIGURAR EL RECOLECTOR DE MÉTRICAS (Justo abajo de instanciar app)
+instrumentator = Instrumentator().instrument(app)
 
 # --- FUNCIONALIDAD CRUD PARA ENTIDAD KPI ---
 
@@ -127,3 +133,7 @@ def obtener_metrica_especifica(id_metrica: int, db: Session = Depends(database.g
 def eliminar_metrica(id_metrica: int, db: Session = Depends(database.get_db)):
     crud.delete_metrica(db, id_metrica)
     return {"message": "Métrica eliminada"}
+
+# 3. EXPONER LA RUTA DE MÉTRICAS (Estrictamente al final de todo el código)
+# Esto creará la ruta física /metrics que tanto necesitamos
+instrumentator.expose(app, endpoint="/metrics")
